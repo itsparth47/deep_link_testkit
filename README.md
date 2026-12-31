@@ -3,7 +3,7 @@
 [![Flutter checks](https://github.com/itsparth47/deep_link_testkit/actions/workflows/ci.yml/badge.svg)](https://github.com/itsparth47/deep_link_testkit/actions/workflows/ci.yml)
 ![Flutter 3.35+](https://img.shields.io/badge/Flutter-3.35%2B-02569B)
 ![Dart 3.9+](https://img.shields.io/badge/Dart-3.9%2B-0175C2)
-[![License MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![License MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/itsparth47/deep_link_testkit/blob/main/LICENSE)
 
 Simulate a link in a Flutter app and check where **that request** landed.
 A previous visit to the same page cannot satisfy the assertion. Follow guards,
@@ -14,13 +14,13 @@ in tests. Bring your own link provider and state management.
 
 | Waiting at the sign-in guard | Same request after sign-in |
 | --- | --- |
-| ![Request waiting at login with a masked token](doc/screenshots/redirect.png) | ![Request matched the expected item page](doc/screenshots/destination.png) |
+| ![Request waiting at login with a masked token](https://raw.githubusercontent.com/itsparth47/deep_link_testkit/main/doc/screenshots/redirect.png) | ![Request matched the expected item page](https://raw.githubusercontent.com/itsparth47/deep_link_testkit/main/doc/screenshots/destination.png) |
 
 From a checkout, run `flutter pub get`, then `cd example && flutter run -d macos`
 on a Mac with Xcode. Enter `https://demo.example/items/42?token=sample` and
 expected destination `/items/42`. Press **Simulate**, then **Sign in**.
 The initial mismatch changes to a match when the router commits the item page.
-The [example](example/lib/main.dart) uses mock authentication.
+The [example](https://github.com/itsparth47/deep_link_testkit/blob/main/example/lib/main.dart) uses mock authentication.
 
 ## Choose the right test
 
@@ -192,5 +192,5 @@ flutter test --platform chrome test/browser_integration.dart
 flutter test integration_test/flow_test.dart -d macos
 ```
 
-See the [example guide](example/README.md), [changelog](CHANGELOG.md)
-and [MIT license](LICENSE).
+See the [example guide](https://github.com/itsparth47/deep_link_testkit/blob/main/example/README.md), [changelog](https://github.com/itsparth47/deep_link_testkit/blob/main/CHANGELOG.md)
+and [MIT license](https://github.com/itsparth47/deep_link_testkit/blob/main/LICENSE).

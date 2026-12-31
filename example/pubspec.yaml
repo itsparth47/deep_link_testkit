@@ -5,8 +5,10 @@ version: 0.1.0+1
 
 environment:
   sdk: ^3.9.0
+  flutter: ">=3.35.0"
 
 dependencies:
+  material_ui: ">=0.0.1 <2.0.0"
   deep_link_testkit:
     path: ..
   go_router: ^17.0.0

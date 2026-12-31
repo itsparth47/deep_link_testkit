@@ -26,9 +26,14 @@ class TestkitNavigatorObserver extends NavigatorObserver {
 /// Bind go_router's delegate and currentConfiguration.uri via public callbacks.
 class GoRouterAdapter {
   /// Attach once after constructing the router.
-  GoRouterAdapter(this.kit, this.delegate, this.readLocation) {
+  GoRouterAdapter(
+    this.kit,
+    this.delegate,
+    this.readLocation, {
+    this.readRequest,
+  }) {
     delegate.addListener(_update);
-    _update();
+    kit.observeRouter(readLocation());
   }
 
   /// Timeline to update.
@@ -39,7 +44,18 @@ class GoRouterAdapter {
 
   /// Return the committed URI, or null for an error page.
   final Uri? Function() readLocation;
-  void _update() => kit.observe(readLocation());
+
+  /// Resolve a request from committed route metadata, e.g. go_router extra.
+  /// When omitted, notifications inherit the active dispatch zone, if any.
+  final LinkRequest? Function()? readRequest;
+
+  void _update() {
+    if (readRequest == null) {
+      kit.observe(readLocation());
+    } else {
+      kit.observeRouter(readLocation(), request: readRequest!());
+    }
+  }
 
   /// Detach before disposing the router.
   void dispose() => delegate.removeListener(_update);

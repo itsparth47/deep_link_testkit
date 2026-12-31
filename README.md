@@ -1,35 +1,55 @@
 # deep_link_testkit
 
-Exercise a Flutter app's link handler, trace sign-in redirects and check the
-route that actually became active. Works with asynchronous callbacks and
-any state manager. Flutter 3.35+ and Dart 3.9+ are required.
+[![Flutter checks](https://github.com/itsparth47/deep_link_testkit/actions/workflows/ci.yml/badge.svg)](https://github.com/itsparth47/deep_link_testkit/actions/workflows/ci.yml)
+![Flutter 3.35+](https://img.shields.io/badge/Flutter-3.35%2B-02569B)
+![Dart 3.9+](https://img.shields.io/badge/Dart-3.9%2B-0175C2)
+[![License MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Flutter DevTools](https://docs.flutter.dev/tools/devtools/deep-links) checks
-platform configuration and domain associations. [deeplink_cli](https://pub.dev/packages/deeplink_cli)
-can send links to devices. Use this kit to investigate what your Dart code
-does after delivery.
+Simulate a link in a Flutter app and check where **that request** landed.
+A previous visit to the same page cannot satisfy the assertion. Follow guards,
+duplicates and route changes in a debug panel or inspect the sanitized JSON
+in tests. Bring your own link provider and state management.
 
-## Try the demo
+## See a sign-in redirect
+
+| Waiting at the sign-in guard | Same request after sign-in |
+| --- | --- |
+| ![Request waiting at login with a masked token](doc/screenshots/redirect.png) | ![Request matched the expected item page](doc/screenshots/destination.png) |
 
 From a checkout, run `flutter pub get`, then `cd example && flutter run -d macos`
-with Xcode installed. Simulate `https://demo.example/items/42?token=fake`,
-sign in and look for Item 42. See [the full app](example/lib/main.dart).
+on a Mac with Xcode. Enter `https://demo.example/items/42?token=sample` and
+expected destination `/items/42`. Press **Simulate**, then **Sign in**.
+The initial mismatch changes to a match when the router commits the item page.
+The [example](example/lib/main.dart) uses mock authentication.
 
-## Connect an app
+## Choose the right test
 
-Before publication, add a local dependency and run `flutter pub get`:
+| Question | Tool | What it checks |
+| --- | --- | --- |
+| Are my domain and platform settings correct? | [Flutter DevTools](https://docs.flutter.dev/tools/devtools/deep-links) | Android App Links and iOS universal link configuration |
+| Does the OS open my installed app? | [deeplink_cli](https://pub.dev/packages/deeplink_cli), ADB or simctl | External URL delivery on a device or simulator |
+| Did this specific link survive the auth guard? | deep_link_testkit | In-process validation, duplicate detection, redirect trace and destination assertion |
+| Is the expected screen visible? | Flutter widget or integration tests | Rendered UI after navigation |
+
+## Quick start with Navigator
+
+For a local checkout, add the dependency below and run `flutter pub get`.
+The Material package provides the widgets used by the debug panel.
 
 ```yaml
 dependencies:
   deep_link_testkit:
     path: ../deep_link_testkit
+  material_ui: ">=0.0.1 <2.0.0"
 ```
 
-Import `package:deep_link_testkit/deep_link_testkit.dart` and Flutter Material.
-Keep one kit per navigation stack. For Navigator, register the observer
-and key on MaterialApp and define a named /item route.
+Use one kit per stack. Register the observer and key on your MaterialApp.
+This example accepts only item links with a single numeric ID.
 
 ```dart
+import 'package:deep_link_testkit/deep_link_testkit.dart';
+import 'package:material_ui/material_ui.dart';
+
 final key = GlobalKey<NavigatorState>();
 final kit = DeepLinkTestkit(
   policy: LinkPolicy(
@@ -38,86 +58,139 @@ final kit = DeepLinkTestkit(
     requiredParameters: {'id': (s) => int.tryParse(s) != null},
   ),
   navigate: (request) {
-    // Pass decoded data into your application here.
     TestkitNavigatorObserver.push(key, request.uri.path);
   },
 );
-final observer = TestkitNavigatorObserver(kit);
-// MaterialApp(navigatorKey: key, navigatorObservers: [observer], ...)
+final app = MaterialApp(
+  navigatorKey: key,
+  navigatorObservers: [TestkitNavigatorObserver(kit)],
+  home: Scaffold(body: DeepLinkPanel(kit: kit)),
+  routes: {'/item': (_) => const Scaffold(body: Text('Item'))},
+);
 ```
 
-In a widget test after mounting the app:
+In a widget test, wait for navigation to settle before checking the request.
 
 ```dart
-await kit.simulate('https://demo.example/item?id=42');
+await tester.pumpWidget(app);
+final request = await kit.simulate(
+  'https://demo.example/item?id=42',
+  expectedDestination: Uri.parse('/item'),
+);
 await tester.pumpAndSettle();
-kit.expectDestination(Uri.parse('/item'));
+request.expectDestination();
+expect(find.text('Item'), findsOneWidget);
 ```
 
-For **go_router**, supply a navigate callback calling
-`router.go(request.uri.path)` after validating and mapping the target.
-Attach this adapter once. It uses callbacks so Navigator-only apps need
-no go_router dependency.
+Alternatively call `request.expectDestination(Uri.parse('/item'))` or
+`kit.expectDestination(Uri.parse('/item'), request: request)`. These compare
+the full URI including query and fragment before redaction. Passing a target
+at injection enables panel comparisons. You still call the assertion yourself.
+
+**Migration from the initial preview** — global checks are now named
+`kit.expectCurrentDestination(uri)`. They only check current router state.
+`simulate` and `receive` return `Future<LinkRequest>` once dispatch finishes.
+Dispatch completion does not guarantee a route commit.
+
+## go_router and asynchronous guards
+
+In the dispatch callback, use `router.go(target, extra: request)` for a validated
+target. Attach the adapter once after creating the router. Its public callback
+interface keeps go_router optional.
 
 ```dart
 final delegate = router.routerDelegate;
-final adapter = GoRouterAdapter(kit, delegate, () {
-  final match = delegate.currentConfiguration;
-  return match.isEmpty || match.isError ? null : match.uri;
-});
+final adapter = GoRouterAdapter(
+  kit,
+  delegate,
+  () {
+    final match = delegate.currentConfiguration;
+    return match.isEmpty || match.isError ? null : match.uri;
+  },
+  readRequest: () {
+    final extra = delegate.currentConfiguration.extra;
+    return extra is LinkRequest ? extra : null;
+  },
+);
 ```
 
-* Forward provider input with `await kit.receive(uri.toString())`. Choose one
-  ingestion path to avoid routing twice. App input has no verified OS provenance.
-* In your guard call `request.authRedirect(Uri.parse('/login'))` before
-  navigating. Keep the pending destination in app state and resume after login.
-  Redirects are explicitly reported. The kit never infers authentication.
-* Validation requires an absolute URI with an allowed scheme (HTTPS by default),
-  a host and no credentials. Configure lowercase schemes and hosts. Required
-  parameters must occur once and be nonempty. Extra keys are allowed.
-  Apply app-specific checks for ports, encoded paths and redirect targets.
-  Invalid links throw FormatException. Dispatch errors propagate to the caller.
-* Events are oldest first. Request IDs correlate asynchronous callbacks.
-  Duplicate detection compares parsed URIs across both sources within a sliding
-  two-second window by default. Repeats still dispatch. Both history and the
-  recent URI cache default to 100 entries.
-* Dispatch completion only means the callback returned. Router observations
-  are independent of request IDs. Check the latest observed URI after settling,
-  including query and fragment. This checks state, so it can also match an
-  already-active page. Verify visible UI separately. Unnamed routes clear
-  the observed destination. Use one observer per Navigator.
-* Mount `DeepLinkPanel(kit: kit)` inside a bounded Material route under
-  `kDebugMode`. Dispose the adapter before the router, then dispose the kit.
+* Before redirecting, call `request.authRedirect(Uri.parse('/login'))`.
+  Carry the same request through login and the resumed route. The demo uses
+  in-memory extra. For serializable history or existing extras, keep your own
+  ID mapping or call `request.observe(uri)` from the actual commit callback.
+* Inside the dispatch zone, `kit.observe(uri)` follows the request across
+  awaits. Independent framework callbacks can lose that context. Use explicit
+  handles for delayed events. Use `kit.observeRouter(uri)` for unrelated
+  notifications. Never report the intended URL as evidence of arrival.
+* Concurrent calls can finish in any order. Each handle checks its latest
+  correlated observation. Missing or unnamed destinations, failed dispatch
+  and invalidated handles cannot pass. An unrelated later navigation does
+  not change a completed request's historical result.
+* Forward provider input with `await kit.receive(uri.toString())`. Use a
+  single ingestion path. The app source label cannot prove OS delivery.
+* `kit.clear()` invalidates handles, clears history and resets duplicate
+  detection. Request IDs keep increasing. Clear and disposal ignore late
+  correlated events but cannot cancel application work. Check
+  `request.isActive` after awaits before side effects. Dispose the adapter,
+  router and kit in that order.
 
-## Privacy
+## Panel and privacy
 
-Timeline entries and assertion messages hide query values by default and
-strip fragments and credentials. Only allowlist public query keys with
-`visibleParameters`. Paths, hosts and key names remain visible. The input
-field shows typed text. Use synthetic data. Raw URIs are available to
-callbacks and retained in memory for duplicate and destination checks until
-eviction, replacement, clear or disposal. Caller errors may contain secrets.
-The panel can trigger real application actions. Keep it out of release builds.
+Mount `DeepLinkPanel(kit: kit)` in a bounded Material route. The widget renders
+nothing in profile and release builds. Programmatic APIs remain callable.
+Simulation executes real app callbacks. Use synthetic data in a safe environment.
 
-## Verification
+Groups are ordered by latest activity. Filter by source, duplicate, failure or
+latest mismatch. Dispatch time covers the callback. Event offsets show when
+later commits happened. **Copy sanitized JSON** copies the entire retained
+timeline regardless of filter. Use `kit.exportLog()` for the same JSON in tests.
 
-Run `dart format lib test example/lib example/test example/integration_test`,
-`flutter analyze`, `flutter test`, `dart doc` and `dart pub publish --dry-run`.
-In example, run `flutter test` and `flutter test integration_test -d macos`.
+```dart
+final privateKit = DeepLinkTestkit(
+  navigate: handleLink,
+  redactPathSegment: (index, segment) => index > 0,
+  visibleParameters: const {'page'},
+);
+```
 
-Both flows simulate input inside Dart. They do not exercise platform delivery,
-domain verification or cold starts. For OS testing use a separately configured
-app and a real associated domain. Launch a link externally with Android
-`adb shell am start -W -a android.intent.action.VIEW -d 'https://your.domain/item?id=42'`
-or iOS Simulator `xcrun simctl openurl booted 'https://your.domain/item?id=42'`.
-Check the receiving app, provider callback and visible route. Repeat with the
-app running and terminated, independently verifying process startup.
-Cold-start behavior has not been verified.
+This hides the ID in `/reset/123`. Mask every segment with `(_, _) => true`.
+By default paths, hosts and query names are visible. Query values are masked
+unless explicitly allowed. Fragments and credentials are stripped. Redaction
+applies to events, expected and actual destinations, assertion messages and
+exports. Matching uses original values, so two masked strings can still differ.
+Review logs before sharing. Input fields, app exceptions, request handles and
+in-memory routing or duplicate state may contain raw data.
 
-MIT licensed. See [CHANGELOG](CHANGELOG.md).
+## Limits and verification
 
-For browser integration coverage without Xcode, run
-`flutter test --platform chrome test/browser_integration.dart` from example.
-This runs the same integration binding and scenario in Chrome's test harness.
-For local Dartdoc generation ensure `FLUTTER_ROOT` points to the Flutter SDK.
-# deep_link_testkit
+* Validation requires an absolute URI, an allowed scheme (HTTPS by default),
+  a host and no credentials. Required parameters must occur exactly once
+  and be nonempty. Extra keys are allowed. Validate app-specific ports,
+  paths and redirect targets separately. Invalid inputs throw FormatException.
+* Identical parsed URIs across sources within two seconds are flagged and
+  still dispatched. Configure `duplicateWindow` and `capacity`. The default
+  limit is 100 events and 100 recent URIs. Older groups can be truncated.
+* The included integration scenario injects a URL **inside Dart**. It does
+  not test OS resolution, app association or process startup. Native cold
+  starts are unverified. Test those separately with a configured app and
+  domain. Launch externally with ADB or simctl, confirm the receiving process,
+  provider callback and screen, then repeat with the app terminated.
+
+CI covers Flutter 3.35.0 (Dart 3.9.0) and stable. Run locally with
+`FLUTTER_ROOT` set to your Flutter SDK directory.
+
+```sh
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test example/lib example/test example/integration_test
+flutter analyze
+flutter test
+dart doc --validate-links
+dart pub publish --dry-run
+cd example
+flutter test
+flutter test --platform chrome test/browser_integration.dart
+flutter test integration_test/flow_test.dart -d macos
+```
+
+See the [example guide](example/README.md), [changelog](CHANGELOG.md)
+and [MIT license](LICENSE).

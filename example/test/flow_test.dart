@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:testkit_example/main.dart';
 
@@ -8,15 +8,16 @@ void main() {
     await tester.pumpAndSettle();
     final kit = tester.state<DemoState>(find.byType(Demo)).kit;
     await tester.enterText(
-      find.byType(TextField),
+      find.byKey(const Key('deep-link-input')),
       'https://demo.example/items/42?token=secret',
     );
     await tester.tap(find.text('Simulate'));
     await tester.pumpAndSettle();
-    kit.expectDestination(Uri.parse('/login'));
+    final request = tester.state<DemoState>(find.byType(Demo)).pending!;
+    request.expectDestination(Uri.parse('/login'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('Item 42'), findsOneWidget);
-    kit.expectDestination(Uri.parse('/items/42'));
+    kit.expectDestination(Uri.parse('/items/42'), request: request);
   });
 }

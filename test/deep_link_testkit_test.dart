@@ -1,5 +1,5 @@
 import 'package:deep_link_testkit/deep_link_testkit.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -18,9 +18,12 @@ void main() {
     final route = ValueNotifier<Uri?>(Uri.parse('/'));
     final kit = DeepLinkTestkit(navigate: (_) {});
     final adapter = GoRouterAdapter(kit, route, () => route.value);
-    kit.expectDestination(Uri.parse('/'));
+    kit.expectCurrentDestination(Uri.parse('/'));
     route.value = null;
-    expect(() => kit.expectDestination(Uri.parse('/')), throwsStateError);
+    expect(
+      () => kit.expectCurrentDestination(Uri.parse('/')),
+      throwsStateError,
+    );
     adapter.dispose();
     route.value = Uri.parse('/other');
     expect(kit.events.length, 2);
@@ -78,7 +81,10 @@ void main() {
     await kit.simulate(input);
     expect(kit.events.length, 7);
     expect(kit.events.where((e) => e.id == 3).length, 3);
-    expect(() => kit.expectDestination(Uri.parse('/login')), throwsStateError);
+    expect(
+      () => kit.expectCurrentDestination(Uri.parse('/login')),
+      throwsStateError,
+    );
     kit.clear();
     expect(kit.events, isEmpty);
   });
@@ -90,7 +96,7 @@ void main() {
       expect(kit.events.last.stage, LinkStage.failed);
       kit.observe(Uri.parse('/x?a=secret'));
       expect(
-        () => kit.expectDestination(Uri.parse('/x?a=secret2')),
+        () => kit.expectCurrentDestination(Uri.parse('/x?a=secret2')),
         throwsA(
           predicate((e) => e is StateError && !e.toString().contains('secret')),
         ),
@@ -99,8 +105,12 @@ void main() {
   );
   testWidgets('named Navigator push, pop and panel validation', (tester) async {
     final key = GlobalKey<NavigatorState>();
+    late LinkRequest pushed;
     final kit = DeepLinkTestkit(
-      navigate: (r) => TestkitNavigatorObserver.push(key, r.uri.path),
+      navigate: (r) {
+        pushed = r;
+        TestkitNavigatorObserver.push(key, r.uri.path);
+      },
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -113,12 +123,15 @@ void main() {
     await tester.tap(find.text('Simulate'));
     await tester.pumpAndSettle();
     expect(find.text('Simulation failed'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'https://app/x');
+    await tester.enterText(
+      find.byKey(const Key('deep-link-input')),
+      'https://app/x',
+    );
     await tester.tap(find.text('Simulate'));
     await tester.pumpAndSettle();
-    kit.expectDestination(Uri.parse('/x'));
+    pushed.expectDestination(Uri.parse('/x'));
     key.currentState!.pop();
     await tester.pumpAndSettle();
-    kit.expectDestination(Uri.parse('/'));
+    kit.expectCurrentDestination(Uri.parse('/'));
   });
 }

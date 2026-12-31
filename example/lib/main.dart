@@ -1,6 +1,6 @@
 import 'package:deep_link_testkit/deep_link_testkit.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 void main() => runApp(const Demo());
@@ -13,7 +13,7 @@ class Demo extends StatefulWidget {
 
 class DemoState extends State<Demo> {
   bool signedIn = false;
-  String? pending;
+  LinkRequest? pending;
   late final kit = DeepLinkTestkit(
     policy: LinkPolicy(
       hosts: const {'demo.example'},
@@ -22,11 +22,11 @@ class DemoState extends State<Demo> {
     navigate: (request) {
       final target = request.uri.path;
       if (!signedIn) {
-        pending = target;
+        pending = request;
         request.authRedirect(Uri.parse('/login'));
-        router.go('/login');
+        router.go('/login', extra: request);
       } else {
-        router.go(target);
+        router.go(target, extra: request);
       }
     },
   );
@@ -35,21 +35,31 @@ class DemoState extends State<Demo> {
       ShellRoute(
         builder: _shell,
         routes: [
-          GoRoute(path: '/', builder: (_, _) => const Text('Home')),
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Center(child: Text('Home')),
+          ),
           GoRoute(
             path: '/login',
-            builder: (_, _) => FilledButton(
-              onPressed: () {
-                signedIn = true;
-                router.go(pending ?? '/');
-                pending = null;
-              },
-              child: const Text('Sign in'),
+            builder: (_, _) => Center(
+              child: FilledButton(
+                onPressed: () {
+                  signedIn = true;
+                  router.go(pending?.uri.path ?? '/', extra: pending);
+                  pending = null;
+                },
+                child: const Text('Sign in'),
+              ),
             ),
           ),
           GoRoute(
             path: '/items/:id',
-            builder: (_, state) => Text('Item ${state.pathParameters["id"]}'),
+            builder: (context, state) => Center(
+              child: Text(
+                'Item ${state.pathParameters["id"]}',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
           ),
         ],
       ),
@@ -60,10 +70,18 @@ class DemoState extends State<Demo> {
   void initState() {
     super.initState();
     final delegate = router.routerDelegate;
-    adapter = GoRouterAdapter(kit, delegate, () {
-      final matches = delegate.currentConfiguration;
-      return matches.isEmpty || matches.isError ? null : matches.uri;
-    });
+    adapter = GoRouterAdapter(
+      kit,
+      delegate,
+      () {
+        final matches = delegate.currentConfiguration;
+        return matches.isEmpty || matches.isError ? null : matches.uri;
+      },
+      readRequest: () {
+        final extra = delegate.currentConfiguration.extra;
+        return extra is LinkRequest ? extra : null;
+      },
+    );
   }
 
   @override
@@ -75,8 +93,10 @@ class DemoState extends State<Demo> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      MaterialApp.router(routerConfig: router);
+  Widget build(BuildContext context) => MaterialApp.router(
+    debugShowCheckedModeBanner: false,
+    routerConfig: router,
+  );
   Widget _shell(BuildContext context, GoRouterState state, Widget child) =>
       Scaffold(
         appBar: AppBar(title: const Text('Link lab')),

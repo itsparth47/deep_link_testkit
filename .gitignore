@@ -1,31 +1,82 @@
-# Miscellaneous
+# Editor and OS state
+.DS_Store
+Thumbs.db
 *.class
 *.log
 *.pyc
 *.swp
-.DS_Store
 .atom/
 .buildlog/
 .history
 .svn/
-migrate_working_dir/
-
-# IntelliJ related
+.idea/
 *.iml
 *.ipr
 *.iws
-.idea/
+.vscode/
+migrate_working_dir/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter/Dart/Pub related
-# Libraries should not include pubspec.lock, per https://dart.dev/guides/libraries/private-files#pubspeclock.
+# Flutter and Dart caches. Keep .metadata and the example app lockfile.
 /pubspec.lock
-**/doc/api/
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
-/build/
-/coverage/
+.pub/
+.pub-cache/
+.widget_preview/
+**/doc/api/
+build/
+coverage/
+pubspec_overrides.yaml
+*.symbols
+*.map.json
+
+# Generated platform state and release artifacts. Keep platform sources.
+.gradle/
+**/Flutter/ephemeral/
+Pods/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.apk
+*.aab
+*.ipa
+*.dSYM/
+*.xcarchive/
+
+# Local configuration and secrets. Only commit sanitized templates.
+.env
+.env.*
+!.env.example
+!.env.sample
+*.env
+*.env.local
+.envrc
+local.properties
+key.properties
+keystore.properties
+secrets.json
+secrets.yaml
+secrets.yml
+*credentials.json
+service-account*.json
+*-firebase-adminsdk-*.json
+google-services.json
+GoogleService-Info.plist
+.netrc
+.npmrc
+.pypirc
+.aws/
+
+# Private keys, signing stores and provisioning profiles
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.p8
+*.mobileprovision
+*.provisionprofile
+id_rsa
+id_ed25519

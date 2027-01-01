@@ -1,5 +1,6 @@
 # deep_link_testkit
 
+[![pub.dev](https://img.shields.io/pub/v/deep_link_testkit.svg)](https://pub.dev/packages/deep_link_testkit)
 [![Flutter checks](https://github.com/itsparth47/deep_link_testkit/actions/workflows/ci.yml/badge.svg)](https://github.com/itsparth47/deep_link_testkit/actions/workflows/ci.yml)
 ![Flutter 3.35+](https://img.shields.io/badge/Flutter-3.35%2B-02569B)
 ![Dart 3.9+](https://img.shields.io/badge/Dart-3.9%2B-0175C2)
@@ -33,17 +34,23 @@ The [example](https://github.com/itsparth47/deep_link_testkit/blob/main/example/
 
 ## Quick start with Navigator
 
-For a local checkout, add the dependency below and run `flutter pub get`.
+Install the [published package](https://pub.dev/packages/deep_link_testkit) from your Flutter app directory.
+
+```sh
+flutter pub add deep_link_testkit
+```
+
+Alternatively, add the dependency to `pubspec.yaml` and run `flutter pub get`.
+
+```yaml
+dependencies:
+  deep_link_testkit: ^0.1.0
+```
+
 Flutter is the kit's only runtime dependency. Enable `uses-material-design: true`
 under `flutter:` in your app's pubspec for the panel icons. Flutter 3.50.4
 marks the built-in Material import deprecated. This release keeps that import
 for compatibility with Flutter 3.35.0 and scopes the exception to that line.
-
-```yaml
-dependencies:
-  deep_link_testkit:
-    path: ../deep_link_testkit
-```
 
 Use one kit per stack. Register the observer and key on your MaterialApp.
 This example accepts only item links with a single numeric ID.

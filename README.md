@@ -34,13 +34,15 @@ The [example](https://github.com/itsparth47/deep_link_testkit/blob/main/example/
 ## Quick start with Navigator
 
 For a local checkout, add the dependency below and run `flutter pub get`.
-The Material package provides the widgets used by the debug panel.
+Flutter is the kit's only runtime dependency. Enable `uses-material-design: true`
+under `flutter:` in your app's pubspec for the panel icons. Flutter 3.50.4
+marks the built-in Material import deprecated. This release keeps that import
+for compatibility with Flutter 3.35.0 and scopes the exception to that line.
 
 ```yaml
 dependencies:
   deep_link_testkit:
     path: ../deep_link_testkit
-  material_ui: ">=0.0.1 <2.0.0"
 ```
 
 Use one kit per stack. Register the observer and key on your MaterialApp.
@@ -48,7 +50,8 @@ This example accepts only item links with a single numeric ID.
 
 ```dart
 import 'package:deep_link_testkit/deep_link_testkit.dart';
-import 'package:material_ui/material_ui.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 
 final key = GlobalKey<NavigatorState>();
 final kit = DeepLinkTestkit(
@@ -147,7 +150,7 @@ timeline regardless of filter. Use `kit.exportLog()` for the same JSON in tests.
 
 ```dart
 final privateKit = DeepLinkTestkit(
-  navigate: handleLink,
+  navigate: kit.navigate,
   redactPathSegment: (index, segment) => index > 0,
   visibleParameters: const {'page'},
 );

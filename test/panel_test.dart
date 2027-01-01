@@ -1,7 +1,9 @@
 import 'package:deep_link_testkit/deep_link_testkit.dart';
+// Use SDK Material across Flutter 3.35+ without a third-party dependency.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('group, compare raw URIs, filter and copy sanitized history', (

@@ -1,5 +1,5 @@
 name: testkit_example
-description: "A new Flutter project."
+description: Demonstrates a protected deep link with go_router and deep_link_testkit.
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -8,7 +8,6 @@ environment:
   flutter: ">=3.35.0"
 
 dependencies:
-  material_ui: ">=0.0.1 <2.0.0"
   deep_link_testkit:
     path: ..
   go_router: ^17.0.0
